@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="eng">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ludo Game</title>
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body
+ {
+    margin: 0;
+    padding: 15px;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    color: white;
+    background: linear-gradient(135deg, #172554, #111827);
+}
+
+h1 
+{
+    color: #ffdf55;
+    margin: 10px;
+}
+.game
+ {
+    width: 100%;
+    max-width: 600px;
+    margin: auto;
+}
+
+.info
+ {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+#turn
+ {
+    font-weight: bold;
+    font-size: 18px;
+}
+#dice
+ {
+    width: 65px;
+    height: 65px;
+    margin: 10px auto;
+    background: white;
+    color: #111;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 43px;
+}
+button
+ {
+    border: none;
+    padding: 12px 22px;
+    margin: 5px;
+    border-radius: 8px;
+    background: #ffca28;
+    color: #222;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+button:hover 
+{
+    background: #ffa000;
+}
+
+#message
+ {
+    min-height: 28px;
+    color: #ffeb3b;
+    font-weight: bold;
+    margin: 10px;
+}
+#board
+ {
+    width: min(94vw, 570px);
+    aspect-ratio: 1;
+    margin: 15px auto;
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    grid-template-rows: repeat(15, 1fr);
+    border: 4px solid white;
+    background: white;
+    box-shadow: 0 5px 20px #0008;
+}
+.cell 
+{
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid #c5c5c5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.red-home { background: #ef5350; }
+.green-home { background: #66bb6a; }
+.yellow-home { background: #ffee58; }
+.blue-home { background: #42a5f5; }
+.path
+ {
+    background: white;
+}
+.safe
+ {
+    background: #d9e7a1;
+}
+.red-lane { background: #ef5350; }
+.green-lane { background: #66bb6a; }
+.yellow-lane { background: #ffee58; }
+.blue-lane { background: #42a5f5; }
+.home-spot
+ {
+    background: rgba(255,255,255,.9);
+    border: 3px solid rgba(0,0,0,.2);
+}
+.token
+ {
+    width: 82%;
+    height: 82%;
+    max-width: 32px;
+    max-height: 32px;
+    border: 2px solid white;
+    border-radius: 50%;
+    box-shadow: 0 2px 5px #0008;
+    cursor: pointer;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: bold;
+    color: white;
+    position: relative;
+}
+.token.red { background: #c62828; }
+.token.green { background: #2e7d32; }
+.token.yellow { background: #f9a825; color: black; }
+.token.blue { background: #1565c0; }
+.token.selectable
+ {
+    outline: 3px solid gold;
+    animation: pulse .7s infinite alternate;
+}
+@keyframes pulse {
+    from { transform: scale(.9); }
+    to { transform: scale(1.12); }
+}
+.center {
+    background: conic-gradient(
+        #66bb6a 0deg 90deg,
+        #ffee58 90deg 180deg,
+        #42a5f5 180deg 270deg,
+        #ef5350 270deg 360deg);
+    border: 2px solid white;
+    font-size: 22px;
+}
+.legend 
+{
+    margin: 15px;
+    line-height: 2;
+}
+</style>
+</head>
+<body>
+<h1>🎲 LUDO GAME 🎲</h1>
+<div class="game">
+    <div class="info">
+        <div id="turn">RED PLAYER'S TURN</div>
+        <div id="dice">🎲</div>
+    </div>
+    <button onclick="rollDice()">🎲 ROLL DICE</button>
+    <button onclick="restartGame()">🔄 RESTART</button>
+    <div id="message">
+        Roll a 6 to bring your coin out!
+    </div>
+    <div id="board"></div>
+    <div class="legend">
+        🔴 Red &nbsp;
+        🟢 Green &nbsp;
+        🟡 Yellow &nbsp;
+        🔵 Blue
+    </div>
+</div>
+<script>
+// =================================
+// GAME SETTINGS
+// =================================
+const colors = ["red", "green", "yellow", "blue"];
+const starts = [0, 13, 26, 39];
+const safeSquares = [0, 8, 13, 21, 26, 34, 39, 47];
+const board = document.getElementById("board");
+let players = [];
+let currentPlayer = 0;
+let diceValue = 0;
+let canMove = false;
+let gameOver = false;
+// -1 = home
+// 0 to 51 = main track
+// 52 to 57 = finishing lane
+// 57 = reached centre
+// =================================
+// BOARD TRACK (52 SQUARES)
+// =================================
+const track = [
+    [6,1],[6,2],[6,3],[6,4],[6,5],
+    [5,6],[4,6],[3,6],[2,6],[1,6],
+    [0,6],[0,7],[0,8],
+    [1,8],[2,8],[3,8],[4,8],[5,8],
+    [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+    [7,14],[8,14],
+    [8,13],[8,12],[8,11],[8,10],[8,9],
+    [9,8],[10,8],[11,8],[12,8],[13,8],
+    [14,8],[14,7],[14,6],
+    [13,6],[12,6],[11,6],[10,6],[9,6],
+    [8,5],[8,4],[8,3],[8,2],[8,1],
+    [8,0],[7,0],[6,0]
+];
+// =================================
+// HOME POSITIONS
+// =================================
+const homes = {
+    red: [[1,1],[1,4],[4,1],[4,4]],
+    green: [[1,10],[1,13],[4,10],[4,13]],
+    yellow: [[10,10],[10,13],[13,10],[13,13]],
+    blue: [[10,1],[10,4],[13,1],[13,4]]};
+// =================================
+// FINISHING LANES
+// =================================
+const finishLanes = {
+    red: [
+        [7,1],[7,2],[7,3],
+        [7,4],[7,5],[7,6]],
+    green: [
+        [1,7],[2,7],[3,7],
+        [4,7],[5,7],[6,7]],
+    yellow: [
+        [7,13],[7,12],[7,11],
+        [7,10],[7,9],[7,8]],
+    blue: [
+        [13,7],[12,7],[11,7],
+        [10,7],[9,7],[8,7]],
+};
+// =================================
+// CREATE THE BOARD
+// =================================
+function createBoard() {
+    board.innerHTML = "";
+    for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < 15; c++) {
+            const cell = document.createElement("div");
+            cell.className = "cell";
+            cell.id = `cell-${r}-${c}`;
+            // Four home areas
+            if (r < 6 && c < 6)
+                cell.classList.add("red-home");
+            if (r < 6 && c > 8)
+                cell.classList.add("green-home");
+            if (r > 8 && c > 8)
+                cell.classList.add("yellow-home");
+            if (r > 8 && c < 6)
+                cell.classList.add("blue-home");
+            // Home token spaces
+            Object.entries(homes).forEach(([color, positions]) => {
+                if (positions.some(p => p[0] === r && p[1] === c)) {
+                    cell.classList.add("home-spot");
+                }
+            });
+            // Main track
+            const trackIndex = track.findIndex(
+                p => p[0] === r && p[1] === c
+            );
+            if (trackIndex !== -1) {
+                cell.classList.add("path");
+                if (safeSquares.includes(trackIndex)) {
+                    cell.classList.add("safe");
+                    cell.textContent = "★";
+                }
+            }
+            // Finishing lanes
+            Object.entries(finishLanes).forEach(([color, positions]) => {
+
+                if (positions.some(p => p[0] === r && p[1] === c)) {
+                    cell.classList.add(color + "-lane");
+                }
+            });
+            // Winning centre
+            if (r >= 6 && r <= 8 && c >= 6 && c <= 8) {
+                cell.classList.add("center");
+                if (r === 7 && c === 7) {
+                    cell.textContent = "🏆";
+                }
+            }
+            board.appendChild(cell);
+        }
+    }
+}
+// =================================
+// START / RESTART GAME
+// =================================
+function restartGame() {
+    players = colors.map(color => ({
+        color: color,
+        tokens: [-1, -1, -1, -1]
+    }));
+    currentPlayer = 0;
+    diceValue = 0;
+    canMove = false;
+    gameOver = false;
+    document.getElementById("dice").textContent = "🎲";
+    document.getElementById("message").textContent =
+        "Roll a 6 to bring your coin out!";
+    createBoard();
+    renderTokens();
+    updateTurn();
+}
+// =================================
+// UPDATE PLAYER TURN
+// =================================
+function updateTurn() {
+    document.getElementById("turn").textContent =
+        colors[currentPlayer].toUpperCase() + " PLAYER'S TURN";
+}
+// =================================
+// GET TOKEN POSITION
+// =================================
+function getTokenCell(playerIndex, position, tokenIndex) {
+    const color = colors[playerIndex];
+    // Token is inside home
+    if (position === -1) {
+    const [r,c] = homes[color][tokenIndex];
+    return document.getElementById(`cell-${r}-${c}`);
+    }
+    // Token is in main track
+    if (position < 52) {
+        const trackIndex = (starts[playerIndex] + position) % 52;
+        const [r,c] = track[trackIndex];
+        return document.getElementById(`cell-${r}-${c}`);
+    }
+    // Token is in finishing lane
+    const finishIndex = position - 52;
+    const [r,c] = finishLanes[color][finishIndex];
+    return document.getElementById(`cell-${r}-${c}`);
+}
+// =================================
+// DISPLAY ALL TOKENS
+// =================================
+function renderTokens() {
+    document.querySelectorAll(".token").forEach(
+        token => token.remove()
+    );
+    players.forEach((player, p) => {
+        player.tokens.forEach((position, t) => {
+            const cell = getTokenCell(p, position, t);
+            if (!cell) return;
+            const token = document.createElement("div");
+            token.className = "token " + player.color;
+            token.textContent = t + 1;
+            token.title = player.color + " coin " + (t + 1);
+            if (p === currentPlayer && canMove &&
+                isMovable(p, t)) {
+                token.classList.add("selectable");
+            }
+            token.onclick = () => moveToken(p, t);
+            cell.appendChild(token);
+        });
+    });
+}
+// =================================
+// CHECK IF TOKEN CAN MOVE
+// =================================
+function isMovable(playerIndex, tokenIndex) {
+    const position = players[playerIndex].tokens[tokenIndex];
+    if (position === 57) return false;
+    if (position === -1) {
+        return diceValue === 6;
+    }
+    return position + diceValue <= 57;
+}
+// =================================
+// ROLL DICE
+// =================================
+function rollDice() {
+    if (gameOver || canMove) return;
+    diceValue = Math.floor(Math.random() * 6) + 1;
+    const diceFaces = ["⚀","⚁","⚂","⚃","⚄","⚅"];
+    document.getElementById("dice").textContent =
+        diceFaces[diceValue - 1];
+    const player = players[currentPlayer];
+    const hasMove = player.tokens.some((position, t) =>
+        isMovable(currentPlayer, t)
+    );
+    if (!hasMove) {
+        document.getElementById("message").textContent =
+            "No valid move! Next player's turn.";
+        setTimeout(nextTurn, 900);
+        return;
+    }
+    canMove = true;
+    document.getElementById("message").textContent =
+        "You rolled " + diceValue +
+        "! Select a highlighted coin.";
+    renderTokens();
+}
+// =================================
+// MOVE TOKEN
+// =================================
+function moveToken(playerIndex, tokenIndex) {
+    if (gameOver || !canMove) return;
+    if (playerIndex !== currentPlayer) return;
+    if (!isMovable(playerIndex, tokenIndex)) return;
+    const player = players[playerIndex];
+   let position = player.tokens[tokenIndex];
+    // Bring token out of home
+   if (position === -1) {
+        position = 0;
+    } 
+else
+ {
+        position += diceValue;
+    }
+    player.tokens[tokenIndex] = position;
+    // Capture opponent tokens
+    if (position < 52) {
+        const globalPosition =
+            (starts[playerIndex] + position) % 52;
+        if (!safeSquares.includes(globalPosition)) {
+            players.forEach((opponent, opponentIndex) => {
+                if (opponentIndex === playerIndex) return;
+                opponent.tokens.forEach((opponentPosition, index) => {
+                    if (opponentPosition < 0 ||
+                        opponentPosition >= 52) return;
+                    const opponentGlobal =
+                        (starts[opponentIndex] + opponentPosition) % 52;
+                    if (opponentGlobal === globalPosition) {
+                        opponent.tokens[index] = -1;
+                        document.getElementById("message").textContent =
+                            "🎯 You captured an opponent's coin!";
+                    }
+                });
+            });
+        }
+    }
+    canMove = false;
+    renderTokens();
+    // Check if all four coins reached the centre
+    if (player.tokens.every(pos => pos === 57)) {
+        gameOver = true;
+        document.getElementById("message").textContent =
+            "🏆 " + player.color.toUpperCase() +
+            " PLAYER WINS THE GAME! 🏆";
+        document.getElementById("turn").textContent = "GAME OVER";
+        return;
+    }
+    // Extra turn after rolling 6
+    if (diceValue === 6) {
+        document.getElementById("message").textContent =
+            "🎉 You rolled a 6! Play again.";
+        renderTokens();
+        return;
+    }
+   nextTurn();
+}
+// =================================
+// NEXT PLAYER
+// =================================
+function nextTurn() {
+    canMove = false;
+    currentPlayer = (currentPlayer + 1) % 4;
+    updateTurn();
+    renderTokens();
+    if (!gameOver) {
